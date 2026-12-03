@@ -56,7 +56,7 @@ webhookSantanderRoutes.post('/santander', async (req: Request, res: Response) =>
       if (studentWithSubscription) {
         const subscription = studentWithSubscription.purcharsedSubscriptions.find(sub => sub.txid === pixRecebido.txid);
         
-        if (subscription && subscription.paymentStatus === 'CONCLUIDA') {
+        if (subscription && (subscription.paymentStatus === 'CONCLUIDA' || subscription.paymentStatus === 'CANCELADA')) {
            console.log(`Inscrição com txid ${pixRecebido.txid} já foi processada. Ignorando.`);
            continue;
         }
