@@ -146,6 +146,10 @@ asaasWebhookRoutes.post('/', express.json(), async (req: Request, res: Response)
 
                              if (subscription) {
                                  // Evita duplicidade se já processado
+                                 if (subscription.paymentStatus === 'CANCELADA') {
+                                     console.log(`Inscrição ${externalReference} está cancelada. Ignorando pagamento.`);
+                                     return;
+                                 }
                                  if (subscription.paymentStatus === 'CONCLUIDA') {
                                      console.log(`Inscrição ${externalReference} já processada. Ignorando.`);
                                      return;

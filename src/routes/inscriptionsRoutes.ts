@@ -265,4 +265,54 @@ inscriptionsRoutes.post('/:studentId/confirm', ensureAuthenticated, async (req: 
     }
 });
 
+/**
+ * Rota POST (admin) para marcar uma inscrição como CANCELADA.
+ * Usada em casos de cancelamento ou reembolso feitos fora do sistema.
+ * Não estorna valor nem mexe na matrícula: só muda o status.
+ */
+inscriptionsRoutes.post('/:studentId/cancel', ensureAuthenticated, async (req: Request, res: Response) => {
+    const { studentId } = req.params;
+    const { schoolClassID, txid } = req.body ?? {};
+
+    if (!schoolClassID && !txid) {
+        return res.status(400).json({ error: 'Informe a turma (schoolClassID) ou o txid da inscrição.' });
+    }
+
+    try {
+        const student = await prisma.students.findUnique({ where: { id: studentId } });
+        if (!student) {
+            return res.status(404).json({ error: 'Aluno não encontrado.' });
+        }
+
+        const subscription = student.purcharsedSubscriptions.find(s =>
+            txid ? s.txid === txid : s.schoolClassID === schoolClassID
+        );
+        if (!subscription) {
+            return res.status(404).json({ error: 'Inscrição não encontrada.' });
+        }
+        if (subscription.paymentStatus === 'CANCELADA') {
+            return res.status(400).json({ error: 'Esta inscrição já está cancelada.' });
+        }
+
+        await prisma.students.update({
+            where: { id: student.id },
+            data: {
+                purcharsedSubscriptions: {
+                    updateMany: {
+                        where: txid ? { txid } : { schoolClassID },
+                        data: { paymentStatus: 'CANCELADA' },
+                    },
+                },
+            },
+        });
+
+        console.log(`Inscrição cancelada manualmente: aluno ${student.id}, turma ${subscription.schoolClassID}, status anterior ${subscription.paymentStatus}.`);
+        return res.status(200).json({ success: true, previousStatus: subscription.paymentStatus });
+
+    } catch (error: any) {
+        console.error('Erro ao cancelar inscrição:', error.message);
+        return res.status(500).json({ error: 'Erro interno ao cancelar inscrição.' });
+    }
+});
+
 export { inscriptionsRoutes };
